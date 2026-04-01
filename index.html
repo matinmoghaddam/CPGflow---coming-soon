@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>✕ ◯ Vanishing Tic-Tac-Toe</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #fef6e4;
+      --card: #ffffff;
+      --x-color: #f582ae;
+      --o-color: #8bd3dd;
+      --x-fading: #f5a8c6;
+      --o-fading: #b8e4ea;
+      --text: #172c66;
+      --text-light: #8a9cc5;
+      --accent: #f3d2c1;
+      --shadow: rgba(23, 44, 102, 0.08);
+      --grid-line: #e8d5c4;
+      --cell-hover: #fdf0d5;
+      --win-glow: #ffd803;
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* Floating background shapes */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      z-index: 0;
+      opacity: 0.3;
+      animation: float 8s ease-in-out infinite;
+    }
+    body::before {
+      width: 300px; height: 300px;
+      background: var(--x-color);
+      top: -80px; left: -80px;
+      filter: blur(80px);
+    }
+    body::after {
+      width: 250px; height: 250px;
+      background: var(--o-color);
+      bottom: -60px; right: -60px;
+      filter: blur(80px);
+      animation-delay: -4s;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(30px, 20px) scale(1.1); }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+    h1 .x-letter { color: var(--x-color); }
+    h1 .o-letter { color: var(--o-color); }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--text-light);
+      margin-top: -16px;
+      font-weight: 700;
+    }
+
+    /* Status bar */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--card);
+      padding: 12px 28px;
+      border-radius: 50px;
+      box-shadow: 0 4px 20px var(--shadow);
+      font-weight: 700;
+      font-size: 1rem;
+      min-height: 50px;
+      transition: all 0.3s ease;
+    }
+
+    .status-bar .turn-indicator {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .status-bar .turn-x {
+      color: var(--x-color);
+      font-size: 1.3rem;
+      font-weight: 900;
+    }
+    .status-bar .turn-o {
+      color: var(--o-color);
+      font-size: 1.3rem;
+      font-weight: 900;
+    }
+
+    /* Game board */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--grid-line);
+      padding: 6px;
+      border-radius: 20px;
+      box-shadow: 0 8px 40px var(--shadow), 0 2px 8px var(--shadow);
+    }
+
+    .cell {
+      width: 110px;
+      height: 110px;
+      background: var(--card);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.8rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .cell:nth-child(1) { border-radius: 14px 4px 4px 4px; }
+    .cell:nth-child(3) { border-radius: 4px 14px 4px 4px; }
+    .cell:nth-child(7) { border-radius: 4px 4px 4px 14px; }
+    .cell:nth-child(9) { border-radius: 4px 4px 14px 4px; }
+
+    .cell:hover:not(.taken) {
+      background: var(--cell-hover);
+      transform: scale(1.03);
+    }
+
+    .cell:active:not(.taken) {
+      transform: scale(0.97);
+    }
+
+    /* X and O marks */
+    .cell .mark {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transition: all 0.4s ease;
+    }
+
+    .cell .mark.x-mark {
+      color: var(--x-color);
+    }
+    .cell .mark.o-mark {
+      color: var(--o-color);
+    }
+
+    /* Fading / about-to-vanish */
+    .cell.fading {
+      position: relative;
+    }
+    .cell.fading .mark {
+      opacity: 0.35;
+      filter: blur(0.5px);
+    }
+    .cell.fading::after {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border-radius: 10px;
+      border: 2.5px dashed;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    .cell.fading.fading-x::after {
+      border-color: var(--x-fading);
+    }
+    .cell.fading.fading-o::after {
+      border-color: var(--o-fading);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.5; transform: scale(0.95); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+
+    /* Winning cells */
+    .cell.winner-cell {
+      animation: winGlow 0.6s ease forwards;
+    }
+    .cell.winner-cell .mark {
+      opacity: 1 !important;
+      filter: none !important;
+      animation: winBounce 0.5s ease;
+    }
+
+    @keyframes winGlow {
+      0% { background: var(--card); }
+      100% { background: #fffbe6; box-shadow: inset 0 0 20px rgba(255, 216, 3, 0.2); }
+    }
+
+    @keyframes winBounce {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.25); }
+      100% { transform: scale(1.1); }
+    }
+
+    /* Pop in animation */
+    @keyframes popIn {
+      0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    /* Vanish animation */
+    @keyframes vanish {
+      0% { transform: scale(1); opacity: 0.35; }
+      50% { transform: scale(1.15); opacity: 0.5; }
+      100% { transform: scale(0); opacity: 0; }
+    }
+    .cell .mark.vanishing {
+      animation: vanish 0.4s ease forwards;
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .score-card {
+      background: var(--card);
+      padding: 10px 24px;
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: 0 2px 12px var(--shadow);
+      min-width: 80px;
+    }
+    .score-card.x-score { border-bottom: 3px solid var(--x-color); }
+    .score-card.o-score { border-bottom: 3px solid var(--o-color); }
+    .score-card.draw-score { border-bottom: 3px solid var(--text-light); }
+
+    .score-card .label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-light);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .score-card .value {
+      font-size: 1.5rem;
+      font-weight: 900;
+    }
+    .score-card.x-score .value { color: var(--x-color); }
+    .score-card.o-score .value { color: var(--o-color); }
+    .score-card.draw-score .value { color: var(--text-light); }
+
+    .score-divider {
+      width: 2px;
+      height: 30px;
+      background: var(--grid-line);
+      border-radius: 2px;
+    }
+
+    /* Restart button */
+    .restart-btn {
+      background: var(--text);
+      color: var(--bg);
+      border: none;
+      padding: 12px 32px;
+      border-radius: 50px;
+      font-family: 'Nunito', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 15px rgba(23, 44, 102, 0.2);
+      letter-spacing: 0.5px;
+    }
+    .restart-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(23, 44, 102, 0.3);
+    }
+    .restart-btn:active {
+      transform: translateY(0);
+    }
+
+    /* Game over overlay */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(254, 246, 228, 0.85);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+    .overlay.visible {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .overlay-card {
+      background: var(--card);
+      padding: 40px 56px;
+      border-radius: 28px;
+      text-align: center;
+      box-shadow: 0 12px 60px var(--shadow);
+      transform: scale(0.8) translateY(20px);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .overlay.visible .overlay-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .overlay-card .result-icon {
+      font-size: 3.5rem;
+      margin-bottom: 8px;
+    }
+    .overlay-card h2 {
+      font-size: 1.6rem;
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+    .overlay-card p {
+      font-size: 0.95rem;
+      color: var(--text-light);
+      font-weight: 700;
+      margin-bottom: 24px;
+    }
+    .overlay-card .restart-btn {
+      font-size: 1rem;
+      padding: 14px 40px;
+    }
+
+    /* Rule hint */
+    .rule-hint {
+      font-size: 0.78rem;
+      color: var(--text-light);
+      font-weight: 700;
+      text-align: center;
+      max-width: 340px;
+      line-height: 1.5;
+      background: var(--card);
+      padding: 10px 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px var(--shadow);
+    }
+
+    /* Responsive */
+    @media (max-width: 480px) {
+      .cell {
+        width: 90px;
+        height: 90px;
+        font-size: 2.2rem;
+      }
+      h1 { font-size: 1.6rem; }
+      .status-bar { padding: 10px 20px; font-size: 0.9rem; }
+      .overlay-card { padding: 32px 36px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1><span class="x-letter">✕</span> <span class="o-letter">◯</span> Vanishing Tic-Tac-Toe</h1>
+    <p class="subtitle">Only your last 3 moves survive!</p>
+
+    <div class="status-bar" id="statusBar">
+      <div class="turn-indicator" id="turnIndicator">
+        <span class="turn-x">✕</span>
+      </div>
+      <span id="statusText">X's turn to play</span>
+    </div>
+
+    <div class="board" id="board">
+      <div class="cell" data-index="0"></div>
+      <div class="cell" data-index="1"></div>
+      <div class="cell" data-index="2"></div>
+      <div class="cell" data-index="3"></div>
+      <div class="cell" data-index="4"></div>
+      <div class="cell" data-index="5"></div>
+      <div class="cell" data-index="6"></div>
+      <div class="cell" data-index="7"></div>
+      <div class="cell" data-index="8"></div>
+    </div>
+
+    <div class="scoreboard">
+      <div class="score-card x-score">
+        <div class="label">✕ Wins</div>
+        <div class="value" id="xScore">0</div>
+      </div>
+      <div class="score-divider"></div>
+      <div class="score-card draw-score">
+        <div class="label">Draws</div>
+        <div class="value" id="drawScore">0</div>
+      </div>
+      <div class="score-divider"></div>
+      <div class="score-card o-score">
+        <div class="label">◯ Wins</div>
+        <div class="value" id="oScore">0</div>
+      </div>
+    </div>
+
+    <div class="rule-hint">
+      Each player can only have <strong>3 marks</strong> on the board. When you place a 4th, your oldest mark vanishes! The fading mark shows what's about to go.
+    </div>
+
+    <button class="restart-btn" onclick="resetGame()">New Game</button>
+  </div>
+
+  <!-- Game over overlay -->
+  <div class="overlay" id="overlay">
+    <div class="overlay-card">
+      <div class="result-icon" id="resultIcon">🎉</div>
+      <h2 id="resultTitle">X Wins!</h2>
+      <p id="resultSubtitle">What a brilliant play</p>
+      <button class="restart-btn" onclick="resetGame()">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    // Game state
+    let currentPlayer = 'X';
+    let xMoves = [];     // ordered list of cell indices for X
+    let oMoves = [];     // ordered list of cell indices for O
+    let gameActive = true;
+    let scores = { X: 0, O: 0, draw: 0 };
+
+    const cells = document.querySelectorAll('.cell');
+    const statusText = document.getElementById('statusText');
+    const turnIndicator = document.getElementById('turnIndicator');
+    const overlay = document.getElementById('overlay');
+    const resultIcon = document.getElementById('resultIcon');
+    const resultTitle = document.getElementById('resultTitle');
+    const resultSubtitle = document.getElementById('resultSubtitle');
+
+    const winPatterns = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+
+    const winMessages = [
+      "What a brilliant play!",
+      "Outsmarted the opponent!",
+      "Absolute masterclass!",
+      "That was smooth!",
+      "Perfectly executed!"
+    ];
+
+    const drawMessages = [
+      "Great minds think alike!",
+      "An evenly matched battle!",
+      "So close for both sides!",
+      "Nobody backs down!"
+    ];
+
+    function init() {
+      cells.forEach(cell => {
+        cell.addEventListener('click', () => handleCellClick(cell));
+      });
+    }
+
+    function handleCellClick(cell) {
+      const index = parseInt(cell.dataset.index);
+      if (!gameActive || cell.classList.contains('taken')) return;
+
+      const moves = currentPlayer === 'X' ? xMoves : oMoves;
+
+      // Place the new mark
+      moves.push(index);
+      cell.classList.add('taken');
+      cell.innerHTML = `<span class="mark ${currentPlayer === 'X' ? 'x-mark' : 'o-mark'}">${currentPlayer === 'X' ? '✕' : '◯'}</span>`;
+
+      // If this player now has more than 3 marks, remove the oldest
+      if (moves.length > 3) {
+        const removeIndex = moves.shift();
+        const removeCell = cells[removeIndex];
+        const mark = removeCell.querySelector('.mark');
+        if (mark) {
+          mark.classList.add('vanishing');
+          setTimeout(() => {
+            removeCell.innerHTML = '';
+            removeCell.classList.remove('taken', 'fading', 'fading-x', 'fading-o');
+          }, 380);
+        } else {
+          removeCell.innerHTML = '';
+          removeCell.classList.remove('taken', 'fading', 'fading-x', 'fading-o');
+        }
+      }
+
+      // Update fading indicators for both players
+      updateFadingIndicators();
+
+      // Check for winner
+      if (checkWin(currentPlayer)) {
+        gameActive = false;
+        scores[currentPlayer]++;
+        updateScoreboard();
+        highlightWin(currentPlayer);
+        setTimeout(() => showOverlay(currentPlayer), 800);
+        return;
+      }
+
+      // Check for draw — with vanishing, draw is when all 9 cells are filled
+      // (very unlikely with vanishing, but handle it)
+      const filledCells = document.querySelectorAll('.cell.taken').length;
+      if (filledCells === 9) {
+        gameActive = false;
+        scores.draw++;
+        updateScoreboard();
+        setTimeout(() => showOverlay(null), 600);
+        return;
+      }
+
+      // Switch player
+      currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+      updateStatus();
+    }
+
+    function updateFadingIndicators() {
+      // Clear all fading states first
+      cells.forEach(c => c.classList.remove('fading', 'fading-x', 'fading-o'));
+
+      // If X has 3 moves, the oldest (index 0) is about to vanish
+      if (xMoves.length === 3) {
+        const fadingCell = cells[xMoves[0]];
+        fadingCell.classList.add('fading', 'fading-x');
+      }
+
+      // Same for O
+      if (oMoves.length === 3) {
+        const fadingCell = cells[oMoves[0]];
+        fadingCell.classList.add('fading', 'fading-o');
+      }
+    }
+
+    function checkWin(player) {
+      const moves = player === 'X' ? xMoves : oMoves;
+      return winPatterns.some(pattern =>
+        pattern.every(i => moves.includes(i))
+      );
+    }
+
+    function highlightWin(player) {
+      const moves = player === 'X' ? xMoves : oMoves;
+      const winPattern = winPatterns.find(pattern =>
+        pattern.every(i => moves.includes(i))
+      );
+      if (winPattern) {
+        winPattern.forEach(i => cells[i].classList.add('winner-cell'));
+      }
+      statusText.textContent = `${player} wins!`;
+      updateTurnIndicator(player);
+    }
+
+    function showOverlay(winner) {
+      if (winner) {
+        resultIcon.textContent = winner === 'X' ? '🩷' : '💙';
+        resultTitle.textContent = `${winner} Wins!`;
+        resultTitle.style.color = winner === 'X' ? 'var(--x-color)' : 'var(--o-color)';
+        resultSubtitle.textContent = winMessages[Math.floor(Math.random() * winMessages.length)];
+      } else {
+        resultIcon.textContent = '🤝';
+        resultTitle.textContent = "It's a Draw!";
+        resultTitle.style.color = 'var(--text)';
+        resultSubtitle.textContent = drawMessages[Math.floor(Math.random() * drawMessages.length)];
+      }
+      overlay.classList.add('visible');
+    }
+
+    function updateStatus() {
+      statusText.textContent = `${currentPlayer}'s turn to play`;
+      updateTurnIndicator(currentPlayer);
+    }
+
+    function updateTurnIndicator(player) {
+      if (player === 'X') {
+        turnIndicator.innerHTML = '<span class="turn-x">✕</span>';
+      } else {
+        turnIndicator.innerHTML = '<span class="turn-o">◯</span>';
+      }
+    }
+
+    function updateScoreboard() {
+      document.getElementById('xScore').textContent = scores.X;
+      document.getElementById('oScore').textContent = scores.O;
+      document.getElementById('drawScore').textContent = scores.draw;
+    }
+
+    function resetGame() {
+      currentPlayer = 'X';
+      xMoves = [];
+      oMoves = [];
+      gameActive = true;
+      cells.forEach(cell => {
+        cell.innerHTML = '';
+        cell.classList.remove('taken', 'fading', 'fading-x', 'fading-o', 'winner-cell');
+      });
+      overlay.classList.remove('visible');
+      updateStatus();
+    }
+
+    init();
+  </script>
+</body>
+</html>
